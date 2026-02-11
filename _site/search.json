@@ -1,0 +1,79 @@
+[
+  {
+    "objectID": "about.html",
+    "href": "about.html",
+    "title": "About",
+    "section": "",
+    "text": "About this blog"
+  },
+  {
+    "objectID": "posts/Trial2.knit.html#gee-script-used",
+    "href": "posts/Trial2.knit.html#gee-script-used",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "2.1 GEE Script Used",
+    "text": "2.1 GEE Script Used\n```javascript // =============================== // VADODARA SOLAR POTENTIAL MODEL // ===============================\n// Load Vadodara boundary var vadodara_fc = ee.FeatureCollection(“FAO/GAUL/2015/level2”) .filter(ee.Filter.eq(‘ADM2_NAME’, ‘Vadodara’));\nvar vadodara = vadodara_fc.geometry();\nMap.centerObject(vadodara, 9); Map.addLayer(vadodara_fc, {color: ‘white’}, ‘Vadodara Boundary’);\n// Population (WorldPop 2020) var pop = ee.Image(“WorldPop/GP/100m/pop/IND_2020”) .clip(vadodara) .unmask(0);\nvar pop_points = pop.sample({ region: vadodara, scale: 100, geometries: false });\nvar pop_total = pop_points.aggregate_sum(‘population’);\n// Built-up (GHSL 2020) var built = ee.ImageCollection(“JRC/GHSL/P2023A/GHS_BUILT_S”) .first() .clip(vadodara) .unmask(0);\nvar built_points = built.sample({ region: vadodara, scale: 100, geometries: false });\nvar built_total = built_points.aggregate_sum( built.bandNames().get(0) );\n// Rooftop estimation (50% usable) var rooftop_area = built_total.multiply(0.5);\n// Rooftop categorization var residential = rooftop_area.multiply(0.65); var industrial = rooftop_area.multiply(0.20); var institutional = rooftop_area.multiply(0.10); var commercial = rooftop_area.multiply(0.05);\n// Solar potential (150 kWh per sq.m per year) var solar_yield = 150; var total_solar = rooftop_area.multiply(solar_yield);\n// Export CSV var results = ee.Feature(null, { population: pop_total, built_up_sqm: built_total, rooftop_sqm: rooftop_area, residential_sqm: residential, industrial_sqm: industrial, institutional_sqm: institutional, commercial_sqm: commercial, solar_kwh_per_year: total_solar });\nExport.table.toDrive({ collection: ee.FeatureCollection([results]), description: ‘Vadodara_Solar_Data_Final’, fileFormat: ‘CSV’ });"
+  },
+  {
+    "objectID": "posts/Trial2.knit.html#gee-spatial-output",
+    "href": "posts/Trial2.knit.html#gee-spatial-output",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "2.2 GEE Spatial Output",
+    "text": "2.2 GEE Spatial Output"
+  },
+  {
+    "objectID": "posts/Trial2.knit.html#summary-statistics",
+    "href": "posts/Trial2.knit.html#summary-statistics",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "3.1 Summary Statistics",
+    "text": "3.1 Summary Statistics\n\nsummary(Solar_Vadodara)\n\n  system:index  built_up_sqm      commercial_sqm   industrial_sqm   \n Min.   :0     Min.   :27806893   Min.   :695172   Min.   :2780689  \n 1st Qu.:0     1st Qu.:27806893   1st Qu.:695172   1st Qu.:2780689  \n Median :0     Median :27806893   Median :695172   Median :2780689  \n Mean   :0     Mean   :27806893   Mean   :695172   Mean   :2780689  \n 3rd Qu.:0     3rd Qu.:27806893   3rd Qu.:695172   3rd Qu.:2780689  \n Max.   :0     Max.   :27806893   Max.   :695172   Max.   :2780689  \n institutional_sqm   population      residential_sqm    rooftop_sqm      \n Min.   :1390345   Min.   :4063908   Min.   :9037240   Min.   :13903446  \n 1st Qu.:1390345   1st Qu.:4063908   1st Qu.:9037240   1st Qu.:13903446  \n Median :1390345   Median :4063908   Median :9037240   Median :13903446  \n Mean   :1390345   Mean   :4063908   Mean   :9037240   Mean   :13903446  \n 3rd Qu.:1390345   3rd Qu.:4063908   3rd Qu.:9037240   3rd Qu.:13903446  \n Max.   :1390345   Max.   :4063908   Max.   :9037240   Max.   :13903446  \n solar_kwh_per_year      .geo          \n Min.   :2.086e+09   Length:1          \n 1st Qu.:2.086e+09   Class :character  \n Median :2.086e+09   Mode  :character  \n Mean   :2.086e+09                     \n 3rd Qu.:2.086e+09                     \n Max.   :2.086e+09"
+  },
+  {
+    "objectID": "posts/Trial2.knit.html#rooftop-distribution-by-category",
+    "href": "posts/Trial2.knit.html#rooftop-distribution-by-category",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "3.2 Rooftop Distribution by Category",
+    "text": "3.2 Rooftop Distribution by Category\n\nrooftop_df &lt;- data.frame(\n  Category = c(\"Residential\", \"Industrial\", \"Institutional\", \"Commercial\"),\n  Area_sqm = c(\n    Solar_Vadodara$residential_sqm,\n    Solar_Vadodara$industrial_sqm,\n    Solar_Vadodara$institutional_sqm,\n    Solar_Vadodara$commercial_sqm\n  )\n)\n\nggplot(rooftop_df, aes(x = reorder(Category, Area_sqm),\n                       y = Area_sqm,\n                       fill = Category)) +\n  geom_col(width = 0.7) +\n  scale_y_continuous(labels = comma) +\n  labs(\n    title = \"Rooftop Area Distribution – Vadodara\",\n    x = \"Category\",\n    y = \"Area (sq.m)\"\n  ) +\n  theme_minimal(base_size = 14) +\n  theme(legend.position = \"none\")"
+  },
+  {
+    "objectID": "posts/Trial2.knit.html#estimated-annual-solar-potential",
+    "href": "posts/Trial2.knit.html#estimated-annual-solar-potential",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "3.3 Estimated Annual Solar Potential",
+    "text": "3.3 Estimated Annual Solar Potential\n\nsolar_gwh &lt;- Solar_Vadodara$solar_kwh_per_year / 1e6\n\nsolar_df &lt;- data.frame(\n  Metric = \"Annual Solar Potential\",\n  Value = solar_gwh\n)\n\nggplot(solar_df, aes(x = Metric, y = Value)) +\n  geom_col(fill = \"gold\") +\n  labs(\n    title = \"Estimated Annual Solar Potential\",\n    y = \"GWh per Year\",\n    x = \"\"\n  ) +\n  theme_minimal(base_size = 14)"
+  },
+  {
+    "objectID": "posts/Trial2.html#gee-script-used",
+    "href": "posts/Trial2.html#gee-script-used",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "2.1 GEE Script Used",
+    "text": "2.1 GEE Script Used\n```javascript // =============================== // VADODARA SOLAR POTENTIAL MODEL // ===============================\n// Load Vadodara boundary var vadodara_fc = ee.FeatureCollection(“FAO/GAUL/2015/level2”) .filter(ee.Filter.eq(‘ADM2_NAME’, ‘Vadodara’));\nvar vadodara = vadodara_fc.geometry();\nMap.centerObject(vadodara, 9); Map.addLayer(vadodara_fc, {color: ‘white’}, ‘Vadodara Boundary’);\n// Population (WorldPop 2020) var pop = ee.Image(“WorldPop/GP/100m/pop/IND_2020”) .clip(vadodara) .unmask(0);\nvar pop_points = pop.sample({ region: vadodara, scale: 100, geometries: false });\nvar pop_total = pop_points.aggregate_sum(‘population’);\n// Built-up (GHSL 2020) var built = ee.ImageCollection(“JRC/GHSL/P2023A/GHS_BUILT_S”) .first() .clip(vadodara) .unmask(0);\nvar built_points = built.sample({ region: vadodara, scale: 100, geometries: false });\nvar built_total = built_points.aggregate_sum( built.bandNames().get(0) );\n// Rooftop estimation (50% usable) var rooftop_area = built_total.multiply(0.5);\n// Rooftop categorization var residential = rooftop_area.multiply(0.65); var industrial = rooftop_area.multiply(0.20); var institutional = rooftop_area.multiply(0.10); var commercial = rooftop_area.multiply(0.05);\n// Solar potential (150 kWh per sq.m per year) var solar_yield = 150; var total_solar = rooftop_area.multiply(solar_yield);\n// Export CSV var results = ee.Feature(null, { population: pop_total, built_up_sqm: built_total, rooftop_sqm: rooftop_area, residential_sqm: residential, industrial_sqm: industrial, institutional_sqm: institutional, commercial_sqm: commercial, solar_kwh_per_year: total_solar });\nExport.table.toDrive({ collection: ee.FeatureCollection([results]), description: ‘Vadodara_Solar_Data_Final’, fileFormat: ‘CSV’ });"
+  },
+  {
+    "objectID": "posts/Trial2.html#gee-spatial-output",
+    "href": "posts/Trial2.html#gee-spatial-output",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "2.2 GEE Spatial Output",
+    "text": "2.2 GEE Spatial Output"
+  },
+  {
+    "objectID": "posts/Trial2.html#summary-statistics",
+    "href": "posts/Trial2.html#summary-statistics",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "3.1 Summary Statistics",
+    "text": "3.1 Summary Statistics\n\nsummary(Solar_Vadodara)\n\n  system:index  built_up_sqm      commercial_sqm   industrial_sqm   \n Min.   :0     Min.   :27806893   Min.   :695172   Min.   :2780689  \n 1st Qu.:0     1st Qu.:27806893   1st Qu.:695172   1st Qu.:2780689  \n Median :0     Median :27806893   Median :695172   Median :2780689  \n Mean   :0     Mean   :27806893   Mean   :695172   Mean   :2780689  \n 3rd Qu.:0     3rd Qu.:27806893   3rd Qu.:695172   3rd Qu.:2780689  \n Max.   :0     Max.   :27806893   Max.   :695172   Max.   :2780689  \n institutional_sqm   population      residential_sqm    rooftop_sqm      \n Min.   :1390345   Min.   :4063908   Min.   :9037240   Min.   :13903446  \n 1st Qu.:1390345   1st Qu.:4063908   1st Qu.:9037240   1st Qu.:13903446  \n Median :1390345   Median :4063908   Median :9037240   Median :13903446  \n Mean   :1390345   Mean   :4063908   Mean   :9037240   Mean   :13903446  \n 3rd Qu.:1390345   3rd Qu.:4063908   3rd Qu.:9037240   3rd Qu.:13903446  \n Max.   :1390345   Max.   :4063908   Max.   :9037240   Max.   :13903446  \n solar_kwh_per_year      .geo          \n Min.   :2.086e+09   Length:1          \n 1st Qu.:2.086e+09   Class :character  \n Median :2.086e+09   Mode  :character  \n Mean   :2.086e+09                     \n 3rd Qu.:2.086e+09                     \n Max.   :2.086e+09"
+  },
+  {
+    "objectID": "posts/Trial2.html#rooftop-distribution-by-category",
+    "href": "posts/Trial2.html#rooftop-distribution-by-category",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "3.2 Rooftop Distribution by Category",
+    "text": "3.2 Rooftop Distribution by Category\n\nrooftop_df &lt;- data.frame(\n  Category = c(\"Residential\", \"Industrial\", \"Institutional\", \"Commercial\"),\n  Area_sqm = c(\n    Solar_Vadodara$residential_sqm,\n    Solar_Vadodara$industrial_sqm,\n    Solar_Vadodara$institutional_sqm,\n    Solar_Vadodara$commercial_sqm\n  )\n)\n\nggplot(rooftop_df, aes(x = reorder(Category, Area_sqm),\n                       y = Area_sqm,\n                       fill = Category)) +\n  geom_col(width = 0.7) +\n  scale_y_continuous(labels = comma) +\n  labs(\n    title = \"Rooftop Area Distribution – Vadodara\",\n    x = \"Category\",\n    y = \"Area (sq.m)\"\n  ) +\n  theme_minimal(base_size = 14) +\n  theme(legend.position = \"none\")"
+  },
+  {
+    "objectID": "posts/Trial2.html#estimated-annual-solar-potential",
+    "href": "posts/Trial2.html#estimated-annual-solar-potential",
+    "title": "Solar Energy Potential Assessment – Vadodara District",
+    "section": "3.3 Estimated Annual Solar Potential",
+    "text": "3.3 Estimated Annual Solar Potential\n\nsolar_gwh &lt;- Solar_Vadodara$solar_kwh_per_year / 1e6\n\nsolar_df &lt;- data.frame(\n  Metric = \"Annual Solar Potential\",\n  Value = solar_gwh\n)\n\nggplot(solar_df, aes(x = Metric, y = Value)) +\n  geom_col(fill = \"gold\") +\n  labs(\n    title = \"Estimated Annual Solar Potential\",\n    y = \"GWh per Year\",\n    x = \"\"\n  ) +\n  theme_minimal(base_size = 14)"
+  }
+]

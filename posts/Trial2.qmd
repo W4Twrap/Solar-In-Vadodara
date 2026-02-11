@@ -1,0 +1,219 @@
+---
+title: "Solar Energy Potential Assessment – Vadodara District"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    code-fold: false
+page-layout: full
+title-block-banner: true
+---
+
+------------------------------------------------------------------------
+
+# 1. Introduction
+
+This study estimates rooftop solar energy potential for Vadodara District using:
+
+-   WorldPop Population Dataset (2020)
+-   GHSL Built-up Surface Dataset (2020)
+-   Google Earth Engine processing
+-   R statistical visualization
+
+The objective is to estimate: - Total population - Built-up area - Rooftop area availability - Rooftop category distribution - Annual solar generation potential
+
+------------------------------------------------------------------------
+
+# 2. Google Earth Engine Processing
+
+# Assumptions
+
+-   50% of built-up surface considered usable rooftop
+
+-   Rooftop distribution:Residential: 65%, Industrial: 20%, Institutional: 10%, Commercial: 5%, Solar yield: 150 kWh per sq.m per year (India average)
+
+## 2.1 GEE Script Used
+
+\`\`\`javascript // =============================== // VADODARA SOLAR POTENTIAL MODEL // ===============================
+
+// Load Vadodara boundary var vadodara_fc = ee.FeatureCollection("FAO/GAUL/2015/level2") .filter(ee.Filter.eq('ADM2_NAME', 'Vadodara'));
+
+var vadodara = vadodara_fc.geometry();
+
+Map.centerObject(vadodara, 9); Map.addLayer(vadodara_fc, {color: 'white'}, 'Vadodara Boundary');
+
+// Population (WorldPop 2020) var pop = ee.Image("WorldPop/GP/100m/pop/IND_2020") .clip(vadodara) .unmask(0);
+
+var pop_points = pop.sample({ region: vadodara, scale: 100, geometries: false });
+
+var pop_total = pop_points.aggregate_sum('population');
+
+// Built-up (GHSL 2020) var built = ee.ImageCollection("JRC/GHSL/P2023A/GHS_BUILT_S") .first() .clip(vadodara) .unmask(0);
+
+var built_points = built.sample({ region: vadodara, scale: 100, geometries: false });
+
+var built_total = built_points.aggregate_sum( built.bandNames().get(0) );
+
+// Rooftop estimation (50% usable) var rooftop_area = built_total.multiply(0.5);
+
+// Rooftop categorization var residential = rooftop_area.multiply(0.65); var industrial = rooftop_area.multiply(0.20); var institutional = rooftop_area.multiply(0.10); var commercial = rooftop_area.multiply(0.05);
+
+// Solar potential (150 kWh per sq.m per year) var solar_yield = 150; var total_solar = rooftop_area.multiply(solar_yield);
+
+// Export CSV var results = ee.Feature(null, { population: pop_total, built_up_sqm: built_total, rooftop_sqm: rooftop_area, residential_sqm: residential, industrial_sqm: industrial, institutional_sqm: institutional, commercial_sqm: commercial, solar_kwh_per_year: total_solar });
+
+Export.table.toDrive({ collection: ee.FeatureCollection(\[results\]), description: 'Vadodara_Solar_Data_Final', fileFormat: 'CSV' });
+
+## 2.2 GEE Spatial Output
+
+![](Vadodara_Map.png)
+
+# 3. Data Analysis in R
+
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(scales)
+
+Solar_Vadodara <- read_csv("/Users/wt4/Solar In Vadodara/posts/Vadodara_Solar_Assignment.csv")
+
+```
+
+## 3.1 Summary Statistics
+
+```{r}
+summary(Solar_Vadodara)
+
+```
+
+## 3.2 Rooftop Distribution by Category
+
+```{r}
+rooftop_df <- data.frame(
+  Category = c("Residential", "Industrial", "Institutional", "Commercial"),
+  Area_sqm = c(
+    Solar_Vadodara$residential_sqm,
+    Solar_Vadodara$industrial_sqm,
+    Solar_Vadodara$institutional_sqm,
+    Solar_Vadodara$commercial_sqm
+  )
+)
+
+ggplot(rooftop_df, aes(x = reorder(Category, Area_sqm),
+                       y = Area_sqm,
+                       fill = Category)) +
+  geom_col(width = 0.7) +
+  scale_y_continuous(labels = comma) +
+  labs(
+    title = "Rooftop Area Distribution – Vadodara",
+    x = "Category",
+    y = "Area (sq.m)"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "none")
+
+```
+
+## 3.3 Estimated Annual Solar Potential
+
+```{r}
+solar_gwh <- Solar_Vadodara$solar_kwh_per_year / 1e6
+
+solar_df <- data.frame(
+  Metric = "Annual Solar Potential",
+  Value = solar_gwh
+)
+
+ggplot(solar_df, aes(x = Metric, y = Value)) +
+  geom_col(fill = "gold") +
+  labs(
+    title = "Estimated Annual Solar Potential",
+    y = "GWh per Year",
+    x = ""
+  ) +
+  theme_minimal(base_size = 14)
+
+```
+
+# 4. Solar Performance Adjustment
+
+```{r}
+##### Assumed Global Horizontal Irradiance (Vadodara approx)
+
+##### Vadodara ≈ 5.5 kWh/m²/day
+
+##### Bangalore baseline ≈ 5.48 kWh/m²/day
+
+ghi_vadodara <- 5.5 
+ghi_bangalore <- 5.48
+
+irradiance_scaling <- ghi_vadodara / ghi_bangalore
+
+### Performance Ratio (loss factor)
+
+performance_ratio <- 0.75
+
+### Adjusted Solar Potential
+
+adjusted_solar_kwh <- Solar_Vadodara$solar_kwh_per_year *irradiance_scaling* performance_ratio
+
+adjusted_solar_gwh <- adjusted_solar_kwh / 1e6
+```
+
+# 5. Per Capita Solar Potential
+
+```{r}
+# -----------------------------
+# Per Capita Solar Potential
+# -----------------------------
+
+population <- Solar_Vadodara$population
+
+solar_per_capita_kwh <- adjusted_solar_kwh / population
+
+```
+
+# 6.Compare with Electricity Consumption
+
+#### We use conservative urban consumption assumption:
+
+#### India urban avg ≈ 1200 kWh per capita per year.
+
+```{r}
+# -----------------------------
+# Electricity Demand Comparison
+# -----------------------------
+
+urban_consumption_per_capita <- 1200  # kWh/year
+
+total_city_demand <- population * urban_consumption_per_capita
+
+solar_coverage_percent <- (adjusted_solar_kwh / total_city_demand) * 100
+
+```
+
+# 7.Key Results
+
+```{r}
+cat("Adjusted Annual Solar Potential (GWh):",
+    round(adjusted_solar_gwh,2), "\n")
+
+cat("Solar Potential per Capita (kWh/year):",
+    round(solar_per_capita_kwh,2), "\n")
+
+cat("Estimated % of City Demand Covered:",
+    round(solar_coverage_percent,2), "%\n")
+
+```
+
+# 8. Conclusion
+
+-   This study estimates rooftop solar potential in Vadodara using satellite-derived built-up area and population data sets. After adjusting for irradiance and system performance (PR = 0.75), the district demonstrates significant renewable energy capacity.
+
+-   The estimated rooftop solar generation could cover a substantial percentage of the city's annual electricity demand under conservative assumptions.
+
+-   Vadodara's dominance of low-rise residential structures increases rooftop suitability relative to high-rise metropolitan regions.
+
+-   Industrial and institutional rooftops offer additional concentrated deployment opportunities.
+
+-   This analysis highlights how open geospatial datasets combined with basic performance adjustments can provide policy-relevant renewable energy planning insights.
